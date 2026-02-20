@@ -35,3 +35,7 @@ class CANMessage:
     def get_data(self):
         """Get message data"""
         return self.msg.data
+
+    def get_full_message(self):
+        """Get full message"""
+        return self.msg
