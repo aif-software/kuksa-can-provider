@@ -41,7 +41,6 @@ class CanReader(ABC):
         self._running = False
         self._queue = rxqueue
         self._mapper = mapper
-        self._running = False
         self._can_player: Optional[CANplayer] = None
 
         can_filters = mapper.can_frame_id_whitelist()
