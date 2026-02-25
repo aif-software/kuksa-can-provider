@@ -36,6 +36,14 @@ class CANMessage:
         """Get message data"""
         return self.msg.data
 
-    def get_full_message(self):
-        """Get full message"""
-        return self.msg
+    def get_candump(self):
+        """Get message in candump format"""
+        # Take message timestamp and format to 6 decimals
+        timestamp = f"{self.msg.timestamp:.6f}"
+        # Take message id and format to upper case Hex.
+        arb_id = f"{self.msg.arbitration_id:X}"
+        # Take data and format into a upper case Hex with 2 numbers (characters).
+        # The result will be a string joined from the different hexes.
+        data_str = "".join(f"{b:02X}" for b in self.msg.data)
+        # Return everything with the correct format.
+        return f"({timestamp}) {self.msg.channel} {arb_id}#{data_str}"

@@ -2,6 +2,7 @@ from typing import Any, Dict
 from dbcfeederlib.canclient import CANClient
 
 import threading
+import time
 
 
 class CANRecorder:
@@ -30,8 +31,8 @@ class CANRecorder:
         self._running = False
 
     def _file_worker(self):
-        with open("lol.txt", "w") as f:
+        with open(f"candump-{time.time()}.log", "w") as f:
             while self._running:
                 msg = self._can_client.recv()
                 if msg is not None:
-                    f.write(f"{msg.get_full_message()}\n")
+                    f.write(f"{msg.get_candump()}\n")
