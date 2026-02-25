@@ -49,7 +49,7 @@ from dbcfeederlib import databrokerclientwrapper
 from dbcfeederlib import serverclientwrapper
 from dbcfeederlib import clientwrapper
 from dbcfeederlib import elm2canbridge
-from dbcfeederlib import cansaver
+from dbcfeederlib import canrecorder
 
 from kuksa_client.kuksa_logger import KuksaLogger  # type: ignore
 
@@ -148,8 +148,8 @@ class Feeder:
 
             if record:
                 log.error("Candump recording enabled.")
-                self._writer = cansaver.CANSaver(can_fd, canport, candumpfile)
-                self._writer.start()
+                self._recorder = canrecorder.CANRecorder(can_fd, canport, candumpfile)
+                self._recorder.start()
 
             self._reader.start()
 
@@ -186,6 +186,8 @@ class Feeder:
         log.info("Shutting down...")
         self._running = False
         # Tell others to stop
+        if self._recorder is not None:
+            self._recorder.stop()
         if self._reader is not None:
             self._reader.stop()
         self._kuksa_client.stop()
