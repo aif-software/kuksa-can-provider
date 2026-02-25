@@ -49,6 +49,7 @@ from dbcfeederlib import databrokerclientwrapper
 from dbcfeederlib import serverclientwrapper
 from dbcfeederlib import clientwrapper
 from dbcfeederlib import elm2canbridge
+from dbcfeederlib import cansaver
 
 from kuksa_client.kuksa_logger import KuksaLogger  # type: ignore
 
@@ -110,7 +111,8 @@ class Feeder:
         dbc_default_file: Optional[str],
         candumpfile: Optional[str],
         use_j1939: bool = False,
-        use_strict_parsing: bool = False
+        use_strict_parsing: bool = False,
+        record: bool = False
     ):
 
         self._running = True
@@ -143,6 +145,11 @@ class Feeder:
                 for filter in self._mapper.can_frame_id_whitelist():
                     whitelisted_frame_ids.append(filter.can_id)  # type: ignore
                 elm2canbridge.elm2canbridge(canport, self._elmcan_config, whitelisted_frame_ids)
+
+            if record:
+                log.error("Candump recording enabled.")
+                self._writer = cansaver.CANSaver(can_fd, canport, candumpfile)
+                self._writer.start()
 
             self._reader.start()
 
@@ -470,6 +477,11 @@ def _get_command_line_args_parser() -> argparse.ArgumentParser:
                         help="Monitor mapped signals in KUKSA.val and send to CAN")
     parser.add_argument('--no-val2dbc', action='store_true',
                         help="Do not monitor mapped signals in KUKSA.val")
+    parser.add_argument(
+        "--record",
+        help="Record CAN traffic into a file. Works only if dbc2val mode is active.",
+        action="store_true",
+    )
 
     return parser
 
@@ -595,7 +607,8 @@ def main(argv):
         candumpfile=candumpfile,
         use_j1939=use_j1939,
         use_strict_parsing=args.strict,
-        can_fd=args.canfd
+        can_fd=args.canfd,
+        record=args.record,
     )
 
     return 0
