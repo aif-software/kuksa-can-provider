@@ -73,8 +73,9 @@ CONFIG_OPTION_TOKEN = "token"
 
 class ServerType(str, enum.Enum):
     """Enum class to indicate type of server dbcfeeder is connecting to"""
-    KUKSA_VAL_SERVER = 'kuksa_val_server'
-    KUKSA_DATABROKER = 'kuksa_databroker'
+
+    KUKSA_VAL_SERVER = "kuksa_val_server"
+    KUKSA_DATABROKER = "kuksa_databroker"
 
 
 class Feeder:
@@ -87,8 +88,13 @@ class Feeder:
     are fulfilled send them to the client wrapper which in turn send it to the bckend supported by the wrapper.
     """
 
-    def __init__(self, kuksa_client: clientwrapper.ClientWrapper,
-                 elmcan_config: Dict[str, Any], dbc2vss: bool = True, vss2dbc: bool = False):
+    def __init__(
+        self,
+        kuksa_client: clientwrapper.ClientWrapper,
+        elmcan_config: Dict[str, Any],
+        dbc2vss: bool = True,
+        vss2dbc: bool = False,
+    ):
         self._running: bool = False
         self._reader: Optional[CanReader] = None
         self._mapper: Optional[dbc2vssmapper.Mapper] = None
@@ -113,7 +119,7 @@ class Feeder:
         candumpfile: Optional[str],
         use_j1939: bool = False,
         use_strict_parsing: bool = False,
-        record: bool = False
+        record: bool = False,
     ):
 
         self._running = True
@@ -122,7 +128,8 @@ class Feeder:
             dbc_file_names=dbc_file_names,
             use_strict_parsing=use_strict_parsing,
             expect_extended_frame_ids=use_j1939,
-            can_signal_default_values_file=dbc_default_file)
+            can_signal_default_values_file=dbc_default_file,
+        )
 
         self._kuksa_client.start()
         threads = []
@@ -135,17 +142,23 @@ class Feeder:
             log.info("Setting up reception of CAN signals")
             if use_j1939:
                 log.info("Using J1939 reader")
-                self._reader = j1939reader.J1939Reader(self._dbc2vss_queue, self._mapper, canport, candumpfile)
+                self._reader = j1939reader.J1939Reader(
+                    self._dbc2vss_queue, self._mapper, canport, candumpfile
+                )
             else:
                 log.info("Using DBC reader")
-                self._reader = dbcreader.DBCReader(self._dbc2vss_queue, self._mapper, canport, can_fd, candumpfile)
+                self._reader = dbcreader.DBCReader(
+                    self._dbc2vss_queue, self._mapper, canport, can_fd, candumpfile
+                )
 
-            if canport == 'elmcan':
+            if canport == "elmcan":
                 log.info("Using elmcan. Trying to set up elm2can bridge")
                 whitelisted_frame_ids: List[int] = []
                 for filter in self._mapper.can_frame_id_whitelist():
                     whitelisted_frame_ids.append(filter.can_id)  # type: ignore
-                elm2canbridge.elm2canbridge(canport, self._elmcan_config, whitelisted_frame_ids)
+                elm2canbridge.elm2canbridge(
+                    canport, self._elmcan_config, whitelisted_frame_ids
+                )
 
             if record:
                 log.error("Candump recording enabled.")
@@ -165,15 +178,20 @@ class Feeder:
         elif not self._kuksa_client.supports_subscription():
             log.error(
                 "The configured kuksa.val client [%s] does not support subscribing to VSS Data Entry changes!",
-                type(self._kuksa_client)
+                type(self._kuksa_client),
             )
             self.stop()
         else:
-            log.info("Starting thread for processing VSS Data Entry changes, writing to CAN device %s", canport)
+            log.info(
+                "Starting thread for processing VSS Data Entry changes, writing to CAN device %s",
+                canport,
+            )
             # For now creating another bus
             # Maybe support different buses for downstream/upstream in the future
 
-            self._canclient = CANClient(interface="socketcan", channel=canport, fd=can_fd)
+            self._canclient = CANClient(
+                interface="socketcan", channel=canport, fd=can_fd
+            )
 
             transmitter = threading.Thread(target=self._run_transmitter)
             transmitter.start()
@@ -249,29 +267,44 @@ class Feeder:
                 if queue_size > queue_max_size:
                     queue_max_size = queue_size
                 vss_observation = self._dbc2vss_queue.get(timeout=1)
-                vss_mapping = self._mapper.get_dbc2vss_mapping(vss_observation.dbc_name, vss_observation.vss_name)
+                vss_mapping = self._mapper.get_dbc2vss_mapping(
+                    vss_observation.dbc_name, vss_observation.vss_name
+                )
                 value = vss_mapping.transform_value(vss_observation.raw_value)
                 if value is None:
                     log.warning(
                         "Value ignored for dbc %s to VSS %s, from raw value %s of type %s",
-                        vss_observation.dbc_name, vss_observation.vss_name, value, type(value)
+                        vss_observation.dbc_name,
+                        vss_observation.vss_name,
+                        value,
+                        type(value),
                     )
                 elif not vss_mapping.change_condition_fulfilled(value):
-                    log.debug("Value condition not fulfilled for VSS %s, value %s", vss_observation.vss_name, value)
+                    log.debug(
+                        "Value condition not fulfilled for VSS %s, value %s",
+                        vss_observation.vss_name,
+                        value,
+                    )
                 else:
                     # update current value in KUKSA.val
                     target = vss_observation.vss_name
 
                     success = self._kuksa_client.update_datapoint(target, value)
                     if success:
-                        log.debug("Succeeded sending DataPoint(%s, %s, %f)", target, value, vss_observation.time)
+                        log.debug(
+                            "Succeeded sending DataPoint(%s, %s, %f)",
+                            target,
+                            value,
+                            vss_observation.time,
+                        )
                         # Give status message after 1, 2, 4, 8, 16, 32, 64, .... messages have been sent
                         messages_sent += 1
                         if messages_sent >= (2 * last_sent_log_entry):
                             log.info(
                                 "Update datapoint requests sent to kuksa.val so far: %d, "
                                 "maximum number of queued CAN messages so far: %d",
-                                messages_sent, queue_max_size
+                                messages_sent,
+                                queue_max_size,
                             )
                             last_sent_log_entry = messages_sent
             except queue.Empty:
@@ -282,10 +315,14 @@ class Feeder:
     async def _vss_update(self, updates: List[EntryUpdate]):
         if self._mapper is None:
             # this should not happen because we always create a mapper
-            log.warning("Ignoring updated VSS Data Entries, no mapping information available")
+            log.warning(
+                "Ignoring updated VSS Data Entries, no mapping information available"
+            )
         elif self._canclient is None:
             # this should not happen because we always create a CAN client
-            log.warning("Ignoring updated VSS Data Entries, no CAN bus client available")
+            log.warning(
+                "Ignoring updated VSS Data Entries, no CAN bus client available"
+            )
         else:
             log.debug("Processing %d VSS Data Entry updates", len(updates))
             dbc_signal_names: Set[str] = set()
@@ -294,36 +331,51 @@ class Feeder:
                     # This should never happen as we do not subscribe to current value
                     log.warning(
                         "Current value for %s is now: %s of type %s",
-                        update.entry.path, update.entry.value.value, type(update.entry.value.value)
+                        update.entry.path,
+                        update.entry.value.value,
+                        type(update.entry.value.value),
                     )
 
                 if update.entry.actuator_target is not None:
                     log.debug(
                         "Target value for %s is now: %s of type %s",
-                        update.entry.path, update.entry.actuator_target, type(update.entry.actuator_target.value)
+                        update.entry.path,
+                        update.entry.actuator_target,
+                        type(update.entry.actuator_target.value),
                     )
-                    affected_signals = self._mapper.handle_update(update.entry.path, update.entry.actuator_target.value)
+                    affected_signals = self._mapper.handle_update(
+                        update.entry.path, update.entry.actuator_target.value
+                    )
                     dbc_signal_names.update(affected_signals)
 
             messages_to_send: Set[Message] = set()
             for signal_name in dbc_signal_names:
-                messages_to_send.update(self._mapper.get_messages_for_signal(signal_name))
+                messages_to_send.update(
+                    self._mapper.get_messages_for_signal(signal_name)
+                )
 
             for message_definition in messages_to_send:
                 log.debug(
                     "sending CAN message %s with frame ID %#x",
-                    message_definition.name, message_definition.frame_id
+                    message_definition.name,
+                    message_definition.frame_id,
                 )
                 sig_dict = self._mapper.get_value_dict(message_definition.frame_id)
                 data = message_definition.encode(sig_dict)
-                self._canclient.send(arbitration_id=message_definition.frame_id, data=data)
+                self._canclient.send(
+                    arbitration_id=message_definition.frame_id, data=data
+                )
 
     async def _run_subscribe(self):
         """
         Requests the client wrapper to start subscription.
         Checks every second if we have requested to stop reception and if so exits
         """
-        asyncio.create_task(self._kuksa_client.subscribe(self._mapper.get_vss2dbc_entries(), self._vss_update))
+        asyncio.create_task(
+            self._kuksa_client.subscribe(
+                self._mapper.get_vss2dbc_entries(), self._vss_update
+            )
+        )
         while self._transmit:
             await asyncio.sleep(1)
 
@@ -364,15 +416,20 @@ def _parse_config(filename: str) -> configparser.ConfigParser:
     return config
 
 
-def _get_kuksa_val_client(command_line_parser: argparse.Namespace,
-                          config: configparser.ConfigParser) -> clientwrapper.ClientWrapper:
+def _get_kuksa_val_client(
+    command_line_parser: argparse.Namespace, config: configparser.ConfigParser
+) -> clientwrapper.ClientWrapper:
 
     if command_line_parser.server_type:
         server_type_name = command_line_parser.server_type
     elif os.environ.get("SERVER_TYPE"):
         server_type_name = os.environ.get("SERVER_TYPE")
     else:
-        server_type_name = config.get(CONFIG_SECTION_GENERAL, "server_type", fallback=ServerType.KUKSA_VAL_SERVER.name)
+        server_type_name = config.get(
+            CONFIG_SECTION_GENERAL,
+            "server_type",
+            fallback=ServerType.KUKSA_VAL_SERVER.name,
+        )
 
     server_type = ServerType(server_type_name)
 
@@ -398,7 +455,11 @@ def _get_kuksa_val_client(command_line_parser: argparse.Namespace,
         client.set_port(config.getint(CONFIG_SECTION_GENERAL, CONFIG_OPTION_PORT))
 
     if config.has_option(CONFIG_SECTION_GENERAL, CONFIG_OPTION_TLS_ENABLED):
-        client.set_tls(config.getboolean(CONFIG_SECTION_GENERAL, CONFIG_OPTION_TLS_ENABLED, fallback=False))
+        client.set_tls(
+            config.getboolean(
+                CONFIG_SECTION_GENERAL, CONFIG_OPTION_TLS_ENABLED, fallback=False
+            )
+        )
 
     if config.has_option(CONFIG_SECTION_GENERAL, CONFIG_OPTION_ROOT_CA_PATH):
         path = config.get(CONFIG_SECTION_GENERAL, CONFIG_OPTION_ROOT_CA_PATH)
@@ -422,15 +483,27 @@ def _get_kuksa_val_client(command_line_parser: argparse.Namespace,
 
 def _get_command_line_args_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="dbcfeeder")
-    parser.add_argument("--config", metavar="FILE", help="The file to read configuration properties from")
     parser.add_argument(
-        "--dbcfile", metavar="FILE", help="A (comma sparated) list of DBC files to read message definitions from."
+        "--config",
+        metavar="FILE",
+        help="The file to read configuration properties from",
+    )
+    parser.add_argument(
+        "--dbcfile",
+        metavar="FILE",
+        help="A (comma sparated) list of DBC files to read message definitions from.",
     )
     parser.add_argument(
         "--dumpfile", metavar="FILE", help="Replay recorded CAN traffic from dumpfile"
     )
-    parser.add_argument("--canport", metavar="DEVICE", help="The name of the device representing the CAN bus")
-    parser.add_argument("--use-j1939", action="store_true", help="Use j1939 messages on the CAN bus")
+    parser.add_argument(
+        "--canport",
+        metavar="DEVICE",
+        help="The name of the device representing the CAN bus",
+    )
+    parser.add_argument(
+        "--use-j1939", action="store_true", help="Use j1939 messages on the CAN bus"
+    )
 
     parser.add_argument(
         "--use-socketcan",
@@ -438,9 +511,7 @@ def _get_command_line_args_parser() -> argparse.ArgumentParser:
         help="Use SocketCAN (overriding any use of --dumpfile)",
     )
     parser.add_argument(
-        '--canfd',
-        action='store_true',
-        help="Open bus interface in CAN-FD mode"
+        "--canfd", action="store_true", help="Open bus interface in CAN-FD mode"
     )
     parser.add_argument(
         "--mapping",
@@ -455,7 +526,7 @@ def _get_command_line_args_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--server-type",
         help="The type of KUKSA.val server to write/read VSS signal to/from",
-        choices=[server_type.value for server_type in ServerType]
+        choices=[server_type.value for server_type in ServerType],
     )
     parser.add_argument(
         "--lax-dbc-parsing",
@@ -468,18 +539,27 @@ def _get_command_line_args_parser() -> argparse.ArgumentParser:
           fix it first.
           """,
         action="store_false",
-
     )
     # By default we work as bidirectional provider
-    parser.add_argument('--dbc2val', action='store_true',
-                        help="Monitor CAN and send mapped signals to KUKSA.val")
-    parser.add_argument('--no-dbc2val', action='store_true',
-                        help="Do not monitor signals on CAN")
+    parser.add_argument(
+        "--dbc2val",
+        action="store_true",
+        help="Monitor CAN and send mapped signals to KUKSA.val",
+    )
+    parser.add_argument(
+        "--no-dbc2val", action="store_true", help="Do not monitor signals on CAN"
+    )
     # By default we disable sending to CAN, for backward compatibility
-    parser.add_argument('--val2dbc', action='store_true',
-                        help="Monitor mapped signals in KUKSA.val and send to CAN")
-    parser.add_argument('--no-val2dbc', action='store_true',
-                        help="Do not monitor mapped signals in KUKSA.val")
+    parser.add_argument(
+        "--val2dbc",
+        action="store_true",
+        help="Monitor mapped signals in KUKSA.val and send to CAN",
+    )
+    parser.add_argument(
+        "--no-val2dbc",
+        action="store_true",
+        help="Do not monitor mapped signals in KUKSA.val",
+    )
     parser.add_argument(
         "--record",
         help="Record CAN traffic into a file. Works only if dbc2val mode is active.",
@@ -505,7 +585,9 @@ def main(argv):
         use_dbc2val = False
     else:
         # By default enabled
-        use_dbc2val = config.getboolean(CONFIG_SECTION_GENERAL, "dbc2val", fallback=True)
+        use_dbc2val = config.getboolean(
+            CONFIG_SECTION_GENERAL, "dbc2val", fallback=True
+        )
     log.info("DBC2VAL mode is: %s", use_dbc2val)
 
     if args.val2dbc:
@@ -518,7 +600,9 @@ def main(argv):
         use_val2dbc = False
     else:
         # By default disabled
-        use_val2dbc = config.getboolean(CONFIG_SECTION_GENERAL, "val2dbc", fallback=False)
+        use_val2dbc = config.getboolean(
+            CONFIG_SECTION_GENERAL, "val2dbc", fallback=False
+        )
     log.info("VAL2DBC mode is: %s", use_val2dbc)
 
     if not (use_dbc2val or use_val2dbc):
@@ -549,21 +633,31 @@ def main(argv):
     elif os.environ.get("DBC_DEFAULT_FILE"):
         dbc_default = os.environ.get("DBC_DEFAULT_FILE")
     else:
-        dbc_default = config.get(CONFIG_SECTION_CAN, CONFIG_OPTION_DBC_DEFAULT_FILE, fallback="dbc_default_values.json")
+        dbc_default = config.get(
+            CONFIG_SECTION_CAN,
+            CONFIG_OPTION_DBC_DEFAULT_FILE,
+            fallback="dbc_default_values.json",
+        )
 
     if args.mapping:
         mappingfile = args.mapping
     elif os.environ.get("MAPPING_FILE"):
         mappingfile = os.environ.get("MAPPING_FILE")
     else:
-        mappingfile = config.get(CONFIG_SECTION_GENERAL, CONFIG_OPTION_MAPPING, fallback="mapping/vss_4.0/vss_dbc.json")
+        mappingfile = config.get(
+            CONFIG_SECTION_GENERAL,
+            CONFIG_OPTION_MAPPING,
+            fallback="mapping/vss_4.0/vss_dbc.json",
+        )
 
     if args.use_j1939:
         use_j1939 = True
     elif os.environ.get("USE_J1939"):
         use_j1939 = True
     else:
-        use_j1939 = config.getboolean(CONFIG_SECTION_CAN, CONFIG_OPTION_J1939, fallback=False)
+        use_j1939 = config.getboolean(
+            CONFIG_SECTION_CAN, CONFIG_OPTION_J1939, fallback=False
+        )
 
     candumpfile = None
     if not args.use_socketcan:
@@ -572,7 +666,9 @@ def main(argv):
         elif os.environ.get("CANDUMP_FILE"):
             candumpfile = os.environ.get("CANDUMP_FILE")
         else:
-            candumpfile = config.get(CONFIG_SECTION_CAN, CONFIG_OPTION_CAN_DUMP_FILE, fallback=None)
+            candumpfile = config.get(
+                CONFIG_SECTION_CAN, CONFIG_OPTION_CAN_DUMP_FILE, fallback=None
+            )
 
         if args.val2dbc and candumpfile is not None:
             parser.error("Cannot use dumpfile and val2dbc at the same time!")
@@ -580,13 +676,17 @@ def main(argv):
     elmcan_config = []
     if canport == "elmcan":
         if candumpfile is not None:
-            parser.error("It is a contradiction specifying both elmcan and candumpfile!")
+            parser.error(
+                "It is a contradiction specifying both elmcan and candumpfile!"
+            )
         if not config.has_section(CONFIG_SECTION_ELMCAN):
             parser.error("Cannot use elmcan without configuration in [elmcan] section!")
         elmcan_config = config[CONFIG_SECTION_ELMCAN]
 
     kuksa_val_client = _get_kuksa_val_client(args, config)
-    feeder = Feeder(kuksa_val_client, elmcan_config, dbc2vss=use_dbc2val, vss2dbc=use_val2dbc)
+    feeder = Feeder(
+        kuksa_val_client, elmcan_config, dbc2vss=use_dbc2val, vss2dbc=use_val2dbc
+    )
 
     def signal_handler(signal_received, *_):
         log.info("Received signal %s, stopping...", signal_received)
@@ -604,7 +704,7 @@ def main(argv):
     log.info("Starting CAN feeder")
     feeder.start(
         canport=canport,
-        dbc_file_names=dbcfile.split(','),
+        dbc_file_names=dbcfile.split(","),
         mappingfile=mappingfile,
         dbc_default_file=dbc_default,
         candumpfile=candumpfile,
