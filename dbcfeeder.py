@@ -42,6 +42,7 @@ from kuksa_client.grpc import EntryUpdate  # type: ignore
 
 from dbcfeederlib.canclient import CANClient
 from dbcfeederlib.canreader import CanReader
+from dbcfeederlib.canrecorder import CANRecorder
 from dbcfeederlib import dbc2vssmapper
 from dbcfeederlib import dbcreader
 from dbcfeederlib import j1939reader
@@ -49,7 +50,6 @@ from dbcfeederlib import databrokerclientwrapper
 from dbcfeederlib import serverclientwrapper
 from dbcfeederlib import clientwrapper
 from dbcfeederlib import elm2canbridge
-from dbcfeederlib import canrecorder
 
 from kuksa_client.kuksa_logger import KuksaLogger  # type: ignore
 
@@ -92,6 +92,7 @@ class Feeder:
         self._running: bool = False
         self._reader: Optional[CanReader] = None
         self._mapper: Optional[dbc2vssmapper.Mapper] = None
+        self._recorder: Optional[CANRecorder] = None
         self._registered: bool = False
         self._dbc2vss_queue: queue.Queue[dbc2vssmapper.VSSObservation] = queue.Queue()
         self._kuksa_client = kuksa_client
@@ -148,7 +149,7 @@ class Feeder:
 
             if record:
                 log.error("Candump recording enabled.")
-                self._recorder = canrecorder.CANRecorder(can_fd, canport, candumpfile)
+                self._recorder = CANRecorder(can_fd, canport, candumpfile)
                 self._recorder.start()
 
             self._reader.start()
